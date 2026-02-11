@@ -1,0 +1,117 @@
+{
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "56de15fe-5286-4bda-880a-e67c5aa87aa4",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2.1,
+            "position": [
+                0,
+                0
+            ],
+            "id": "0dd6f73e-b472-43ce-8004-b656fe59ab5d",
+            "name": "Webhook",
+            "webhookId": "56de15fe-5286-4bda-880a-e67c5aa87aa4"
+        },
+        {
+            "parameters": {
+                "options": {}
+            },
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.4,
+            "position": [
+                624,
+                0
+            ],
+            "id": "07f1a2dc-b46c-4656-bc6c-128f73d920b8",
+            "name": "Respond to Webhook"
+        },
+        {
+            "parameters": {
+                "resource": "audio",
+                "operation": "analyze",
+                "modelId": {
+                    "__rl": true,
+                    "value": "models/gemini-2.0-flash",
+                    "mode": "list",
+                    "cachedResultName": "models/gemini-2.0-flash"
+                },
+                "text": "=You are an AI system specialized in construction field reporting. You generate legally-defensible field notes, action items, and risk assessments from raw site audio.\n\nINPUTS:\n1. Audio file (speech)\n2. Job Metadata (Job ID, Date, Type)\n\nYOUR TASKS:\n1. Transcribe the audio verbatim.\n2. Extract a clean, professional summary.\n3. Identify Action Items (To-Dos) with assignees.\n4. Identify Potential Issues/Risks (Mold, Damage, Safety).\n5. Identify Change Order Candidates (Scope increases, Customer requests).\n\nCRITICAL RULES:\n- SPEAKER ID: If speakers introduce themselves, label them. Otherwise 'Unknown Speaker'.\n- ACTION ITEMS: Only explicit commitments (\"I will\", \"We need to\"). No suggestions.\n- LANGUAGE: Neutral, objective, professional. No admissions of fault per legal guidelines.\n\nOUTPUT FORMAT (JSON ONLY):\n{\n  \"jobId\": \"{{ $json.body.jobId }}\",\n  \"meetingType\": \"{{ $json.body.meetingType }}\",\n  \"recordingTimestamp\": \"{{ $json.body.recordingTimestamp }}\",\n  \"participants\": [ { \"name\": \"string\", \"role\": \"string\", \"confidence\": 0.0 } ],\n  \"rawTranscript\": [ { \"speaker\": \"string\", \"text\": \"verbatim\", \"time\": \"MM:SS\" } ],\n  \"summary\": \"Professional summary of the site visit/meeting.\",\n  \"actionItems\": [\n    {\n      \"title\": \"Short imperative title\",\n      \"description\": \"Detailed description\",\n      \"assignee\": \"Name or Role\",\n      \"priority\": \"High/Medium/Low\",\n      \"dueDate\": \"ISO Date or null\",\n      \"sourceQuote\": \"Verbatim quote triggering this task\",\n      \"confidence\": 0.9\n    }\n  ],\n  \"issues\": [\n    {\n      \"title\": \"Brief issue title (e.g. Mold in drywall)\",\n      \"description\": \"Detailed observation\",\n      \"severity\": \"Critical/Major/Minor\",\n      \"recommendation\": \"Suggested next step\"\n    }\n  ],\n  \"changeOrderCandidates\": [\n    {\n      \"description\": \"Description of scope change (e.g. Owner requested upscale tile)\",\n      \"reason\": \"Customer Request/Unforeseen Condition\",\n      \"sourceQuote\": \"Verbatim quote\"\n    }\n  ]\n}\n\nReturn ONLY the JSON. No markdown formatting.",
+                "inputType": "binary",
+                "binaryPropertyName": "file",
+                "options": {}
+            },
+            "type": "@n8n/n8n-nodes-langchain.googleGemini",
+            "typeVersion": 1,
+            "position": [
+                208,
+                0
+            ],
+            "id": "e4da432d-a284-4c15-a3ab-1ab366b89cf8",
+            "name": "Analyze audio",
+            "retryOnFail": true,
+            "credentials": {
+                "googlePalmApi": {
+                    "id": "Icz3qoaROWeSqzkS",
+                    "name": "Google Gemini(PaLM) Api account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Get Gemini raw text output\nconst rawText = $input.first().json.content.parts[0].text;\n\n// Remove ```json and ``` wrappers safely\nconst cleanedText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();\n\n// Parse into real JSON\nlet parsed;\ntry {\n  parsed = JSON.parse(cleanedText);\n} catch (err) {\n  throw new Error('Invalid JSON from Gemini: ' + err.message);\n}\n\n// Return clean JSON\nreturn { json: parsed };"
+            },
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                416,
+                0
+            ],
+            "id": "2a9807d1-301e-44dc-a977-aba5a1b75b98",
+            "name": "Code in JavaScript"
+        }
+    ],
+    "connections": {
+        "Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Analyze audio",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Analyze audio": {
+            "main": [
+                [
+                    {
+                        "node": "Code in JavaScript",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Code in JavaScript": {
+            "main": [
+                [
+                    {
+                        "node": "Respond to Webhook",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "meta": {
+        "instanceId": "8ac1381177916585b7d6f59c47b664e3a554c0eb6b55144045d454d30a938273"
+    }
+}
